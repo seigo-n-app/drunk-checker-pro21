@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI顔面酔っ払いチェッカー</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Noto+Serif+JP:wght@400;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #050505;
+            color: #d0d0d0;
+            text-align: center;
+            padding: 15px;
+            margin: 0;
+            background-image:
+                linear-gradient(170deg, rgba(13,13,13,0.9) 10%, rgba(26,26,26,0.9) 30%, rgba(13,13,13,0.9) 60%, rgba(26,26,26,0.9) 80%, rgba(13,13,13,0.9) 100%),
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 0, transparent 50%),
+                repeating-linear-gradient(-45deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 0, transparent 50%);
+            background-blend-mode: multiply, screen, screen;
+        }
+        h1 {
+            font-family: 'Cinzel', serif;
+            color: #ff2d87;
+            font-size: 22px;
+            margin: 10px 0 2px 0;
+            text-shadow: 0 0 15px rgba(255,45,135,0.6);
+        }
+        .subtitle {
+            font-family: 'Noto Serif JP', serif;
+            color: #aeaeb2;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+        .mode-selector {
+            display: flex;
+            background: #121212;
+            border-radius: 8px;
+            padding: 4px;
+            margin: 0 auto 20px auto;
+            width: 90%;
+            max-width: 400px;
+            border: 2px solid #2c2c2e;
+            position: relative;
+            box-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+        .mode-btn {
+            flex: 1;
+            background: transparent;
+            color: #aeaeae;
+            border: none;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-family: 'Noto Serif JP', serif;
+        }
+        .mode-btn.active {
+            background: linear-gradient(135deg, #ff2d87, #b21a5a);
+            color: #fff;
+            box-shadow: 0 2px 10px rgba(255,45,135,0.4);
+            text-shadow: 0 1px 1px rgba(0,0,0,0.3);
+        }
+        .card-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            gap: 12px;
+            max-width: 550px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .card {
+            background: #121212;
+            border-radius: 16px;
+            padding: 12px;
+            padding-top: 25px;
+            width: 48%;
+            box-sizing: border-box;
+            border: 2px solid #2c2c2e;
+            transition: all 0.3s;
+            position: relative;
+            font-family: 'Noto Serif JP', serif;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.7);
+        }
+        .card::before {
+            content: "";
+            position: absolute;
+            top: 1px; left: 1px; right: 1px; bottom: 1px;
+            border-radius: 15px;
+            background-image: repeating-conic-gradient(from 45deg, transparent 0% 15%, rgba(0,0,0,0.4) 15% 30%, transparent 30% 100%);
+            background-size: 8px 8px;
+            opacity: 0.15;
+            z-index: 0;
+        }
+        .card.full-width { width: 90%; }
+        .card h3 {
+            font-size: 13px;
+            margin: 0 0 8px 0;
+            color: #aeaeb2;
+            text-align: center;
+            font-weight: bold;
+            z-index: 1;
+            position: relative;
+        }
+        .badge-required {
+            position: absolute; top: 5px; right: 8px;
+            background: linear-gradient(135deg, #ff2d87, #b21a5a);
+            color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold;
+            text-shadow: 0 1px 1px rgba(0,0,0,0.3); z-index: 1;
+        }
+        .badge-optional {
+            position: absolute; top: 5px; right: 8px;
+            background: #2c2c2e;
+            color: #aeaeae; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold;
+            z-index: 1;
+        }
+        /* 顔自動検知ボタン */
+        .detect-btn {
+            background: linear-gradient(135deg, #0a84ff, #0055cc);
+            color: white; border: none;
+            padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: bold;
+            margin-top: 6px; width: 100%; cursor: pointer; display: block; box-sizing: border-box;
+            transition: all 0.3s; text-align: center; font-family: 'Noto Serif JP', serif;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+            position: relative; z-index: 10;
+        }
+        .detect-btn:disabled {
+            background: #2c2c2e;
+            color: #555;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .preview-box {
+            width: 100%;
+            aspect-ratio: 3/4;
+            background: #1a1a1a;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+            border: 2px dashed #aeaeb2;
+            margin-top: 5px;
+            box-shadow: inset 0 0 20px rgba(255,255,255,0.1);
+            touch-action: none;
+        }
+        .preview-box span {
+            font-family: 'Noto Serif JP', serif;
+            color: #8e8e93; font-size: 11px; padding: 0 5px;
+        }
+        .preview-box canvas {
+            width: 100%; height: 100%;
+            object-fit: cover; display: block;
+            cursor: pointer;
+        }
+        .upload-btn {
+            background: linear-gradient(135deg, #ff453a, #ff2d55);
+            color: white; border: 2px solid transparent;
+            padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: bold;
+            margin-top: 10px; width: 100%; cursor: pointer; display: block; box-sizing: border-box;
+            transition: all 0.3s; text-align: center; font-family: 'Noto Serif JP', serif;
+            text-shadow: 0 1px 1px rgba(0,0,0,0.3); box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+            position: relative; z-index: 10;
+        }
+        .upload-btn:hover {
+            border-color: #aeaeb2;
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+        }
+        input[type="file"] {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; cursor: pointer; z-index: 11;
+        }
+        .calc-btn {
+            background: linear-gradient(135deg, #ff2d55, #ff2d87, #b21a5a);
+            background-size: 200% 100%;
+            color: white; border: none; padding: 16px; border-radius: 30px;
+            font-size: 18px; font-weight: bold; width: 90%; max-width: 400px;
+            margin: 20px auto; box-shadow: 0 4px 25px rgba(255,45,135,0.6);
+            display: block; cursor: pointer;
+            animation: antiquePulse 2s infinite, shimmer 3s infinite linear;
+            font-family: 'Cinzel', serif;
+            text-shadow: 0 1px 1px rgba(0,0,0,0.3); border: 2px solid transparent;
+        }
+        .calc-btn:hover {
+            border-color: #fff;
+            box-shadow: 0 0 30px rgba(255,255,255,0.3);
+        }
+        @keyframes antiquePulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+        @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+        .scanning-overlay {
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+            background-color: rgba(5,5,5,0.95);
+            background-image:
+                linear-gradient(170deg, rgba(13,13,13,0.9) 10%, rgba(26,26,26,0.9) 30%, rgba(13,13,13,0.9) 60%, rgba(26,26,26,0.9) 80%, rgba(13,13,13,0.9) 100%),
+                repeating-linear-gradient(45deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 0, transparent 50%),
+                repeating-linear-gradient(-45deg, rgba(255,255,255,0.05) 0, rgba(255,255,255,0.05) 1px, transparent 0, transparent 50%);
+            background-blend-mode: multiply, screen, screen;
+            z-index: 100; align-items: center; justify-content: center; flex-direction: column;
+        }
+        .spinner {
+            width: 50px; height: 50px; border: 5px solid #2c2c2e;
+            border-top: 5px solid #ff2d87; border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .scan-text {
+            margin-top: 20px; font-weight: bold; color: #ff2d87; letter-spacing: 2px;
+            font-family: 'Cinzel', serif; text-shadow: 0 0 10px rgba(255,45,135,0.6);
+        }
+        /* 顔検知中インジケーター */
+        .detect-progress {
+            font-size: 10px; color: #0a84ff; margin-top: 4px;
+            font-family: 'Noto Serif JP', serif;
+            min-height: 14px;
+            position: relative; z-index: 1;
+        }
+        #result-modal {
+            display: none; margin: 25px auto; padding: 20px; border-radius: 16px;
+            background: linear-gradient(180deg, #121212, #050505);
+            border: 3px solid #ff2d87; max-width: 450px;
+            box-shadow: 0 0 30px rgba(255,45,135,0.4); text-align: left;
+            position: relative; font-family: 'Noto Serif JP', serif;
+        }
+        #result-modal::before {
+            content: ""; position: absolute; top: 2px; left: 2px; right: 2px; bottom: 2px;
+            border-radius: 14px;
+            background-image: repeating-conic-gradient(from 45deg, transparent 0% 15%, rgba(0,0,0,0.6) 15% 30%, transparent 30% 100%);
+            background-size: 10px 10px; opacity: 0.1; z-index: 0;
+        }
+        .result-title {
+            font-size: 12px; color: #aeaeae; letter-spacing: 3px;
+            text-transform: uppercase; text-align: center; margin-bottom: 10px; font-family: 'Cinzel', serif;
+            z-index: 1; position: relative;
+        }
+        .result-main {
+            display: flex; align-items: center; justify-content: center; margin-bottom: 15px;
+            z-index: 1; position: relative;
+        }
+        #score-display {
+            font-size: 64px; font-weight: 900; color: #ff2d87;
+            text-shadow: 0 0 20px rgba(255,45,135,0.6); margin-right: 15px; font-family: 'Cinzel', serif;
+        }
+        #score-display.result-vs-score { font-size: 36px; }
+        .analysis-details {
+            font-size: 11px; color: #aeaeb2; line-height: 1.6;
+            border-left: 2px solid #ff2d87; padding-left: 10px; font-family: 'Noto Serif JP', serif;
+        }
+        /* スコアゲージバー */
+        .score-gauge-wrap {
+            margin: 0 0 15px 0;
+            z-index: 1; position: relative;
+        }
+        .score-gauge-bg {
+            background: #2c2c2e;
+            border-radius: 8px;
+            height: 12px;
+            overflow: hidden;
+        }
+        .score-gauge-fill {
+            height: 100%;
+            border-radius: 8px;
+            transition: width 1s ease;
+            background: linear-gradient(90deg, #30d158, #ff9f0a, #ff453a);
+        }
+        .score-gauge-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: #8e8e93;
+            margin-top: 3px;
+            font-family: 'Noto Serif JP', serif;
+        }
+        /* 評価ランクバッジ */
+        .rank-badge {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-family: 'Cinzel', serif;
+            letter-spacing: 1px;
+            z-index: 1;
+            position: relative;
+        }
+        .rank-S { background: linear-gradient(135deg, #ff2d87, #b21a5a); color: #fff; box-shadow: 0 0 12px rgba(255,45,135,0.6); }
+        .rank-A { background: linear-gradient(135deg, #ff453a, #c0392b); color: #fff; box-shadow: 0 0 10px rgba(255,69,58,0.5); }
+        .rank-B { background: linear-gradient(135deg, #ff9f0a, #c07800); color: #fff; box-shadow: 0 0 10px rgba(255,159,10,0.4); }
+        .rank-C { background: linear-gradient(135deg, #30d158, #1a8a35); color: #fff; box-shadow: 0 0 10px rgba(48,209,88,0.4); }
+        .rank-D { background: linear-gradient(135deg, #636366, #3a3a3c); color: #fff; }
+        #comment-display {
+            font-size: 14px; font-weight: bold; color: #ff9f0a;
+            line-height: 1.7; padding: 0 10px; text-align: center; margin-bottom: 15px;
+            z-index: 1; position: relative;
+        }
+        /* 詳細スコア内訳 */
+        .score-breakdown {
+            background: rgba(26,26,26,0.9);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 15px;
+            z-index: 1; position: relative;
+            font-size: 11px;
+            color: #aeaeb2;
+            line-height: 1.8;
+            font-family: 'Noto Serif JP', serif;
+        }
+        .score-breakdown-title {
+            font-size: 10px;
+            color: #ff2d87;
+            letter-spacing: 2px;
+            font-family: 'Cinzel', serif;
+            margin-bottom: 6px;
+        }
+        .breakdown-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #2c2c2e;
+            padding: 3px 0;
+        }
+        .breakdown-row:last-child { border-bottom: none; }
+        .breakdown-val {
+            color: #ff9f0a;
+            font-weight: bold;
+        }
+        .accuracy-warn {
+            font-size: 10px; color: #aeaeb2; background: rgba(26,26,26,0.9);
+            padding: 8px; border-radius: 8px; margin-top: 15px; text-align: center;
+            display: none; margin-bottom: 15px; z-index: 1; position: relative;
+        }
+        .reset-btn {
+            background: linear-gradient(135deg, #121212, #2c2c2e);
+            color: #ff2d87; border: 2px solid #ff2d87;
+            padding: 10px 15px; border-radius: 8px; font-size: 14px; font-weight: bold;
+            width: 100%; cursor: pointer; display: block; box-sizing: border-box;
+            transition: all 0.3s; text-align: center; margin-top: 15px; font-family: 'Cinzel', serif;
+            text-shadow: 0 0 10px rgba(255,45,135,0.4); z-index: 1; position: relative;
+        }
+        .reset-btn:hover {
+            border-color: #fff; color: #fff;
+            box-shadow: 0 0 15px rgba(255,255,255,0.2);
+        }
+        #hidden-canvas { display: none; }
+    </style>
+</head>
+<body>
+
+    <h1>📸 AI顔面酔っ払いチェッカー</h1>
+    <div class="subtitle">飲酒前後の複合顔画像解析(Color+Expression) 完成版</div>
+
+    <div class="mode-selector">
+        <button id="btn-mode1" class="mode-btn active">1人で診断</button>
+        <button id="btn-mode2" class="mode-btn">2人で対決</button>
+    </div>
+
+    <div class="card-container" id="main-container">
+        <div class="card" id="card-left">
+            <span class="badge-optional" id="badge-left">任意</span>
+            <h3 id="label-left">【飲む前】の顔</h3>
+            <div class="preview-box" id="prev-left"><span>未選択<br>(「飲む前」の写真推奨)</span></div>
+            <button class="detect-btn" id="detect-btn-left" disabled>🔍 顔を自動検知</button>
+            <div class="detect-progress" id="detect-progress-left"></div>
+            <label class="upload-btn">
+                写真選択/撮影
+                <input type="file" accept="image/*" id="file-left">
+            </label>
+        </div>
+
+        <div class="card" id="card-right">
+            <span class="badge-required" id="badge-right">必須</span>
+            <h3 id="label-right">【飲んだ後】の顔</h3>
+            <div class="preview-box" id="prev-right"><span>未選択<br>(「飲んだ後」の写真用)</span></div>
+            <button class="detect-btn" id="detect-btn-right" disabled>🔍 顔を自動検知</button>
+            <div class="detect-progress" id="detect-progress-right"></div>
+            <label class="upload-btn">
+                写真選択/撮影
+                <input type="file" accept="image/*" id="file-right">
+            </label>
+        </div>
+    </div>
+
+    <button class="calc-btn" id="start-analysis-btn">🔥 AI 酔っ払い度を解析！</button>
+
+    <div id="result-modal">
+        <div class="result-title">🧬 AI MULTI-FACTOR DIAGNOSIS</div>
+        <div class="result-main">
+            <div id="score-display">0%</div>
+            <div class="analysis-details">
+                ANALYSIS MODE: <span id="mode-stat">SINGLE</span><br>
+                REDNESS DELTA: <span id="red-delta">N/A</span><br>
+                EXP DISTORTION: <span id="exp-stat">N/A</span><br>
+                FACE DETECT: <span id="face-detect-stat">N/A</span>
+            </div>
+        </div>
+        <div id="rank-badge-display" style="text-align:center; margin-bottom:8px; position:relative; z-index:1;"></div>
+        <div class="score-gauge-wrap" id="score-gauge-wrap" style="display:none;">
+            <div class="score-gauge-bg">
+                <div class="score-gauge-fill" id="score-gauge-fill" style="width:0%"></div>
+            </div>
+            <div class="score-gauge-label">
+                <span>シラフ</span><span>ほろよい</span><span>酩酊</span><span>泥酔</span>
+            </div>
+        </div>
+        <div id="comment-display"></div>
+        <div class="score-breakdown" id="score-breakdown" style="display:none;">
+            <div class="score-breakdown-title">📊 SCORE BREAKDOWN</div>
+            <div id="breakdown-rows"></div>
+        </div>
+        <div class="accuracy-warn" id="acc-warn">⚠️ [注意] 「飲む前」の画像がありません。絶対評価モードで解析したため、精度が低下しています。</div>
+        <button class="reset-btn" id="reset-app-btn">次の診断へ（リセット）</button>
+    </div>
+
+    <div class="scanning-overlay" id="loading-overlay">
+        <div class="spinner"></div>
+        <div class="scan-text" id="loading-text">FACE SKIN SCANNING...</div>
+    </div>
+
+    <canvas id="hidden-canvas"></canvas>
+
+    <script>
+    window.onload = function() {
+        let currentMode = 1;
+        let imgLeft = null;
+        let imgRight = null;
+
+        const cw_global = 300;
+        const ch_global = 400;
+
+        // サンプリング枠の初期値
+        let face1TargetSingle = { x: 60, y: 90, w: 180, h: 220 };
+        let face2TargetSingle = { x: 60, y: 90, w: 180, h: 220 };
+        let face1TargetVS     = { x: 40,  y: 130, w: 90, h: 110 };
+        let face2TargetVS     = { x: 170, y: 130, w: 90, h: 110 };
+
+        // DOM
+        const btn1            = document.getElementById('btn-mode1');
+        const btn2            = document.getElementById('btn-mode2');
+        const fileInputLeft   = document.getElementById('file-left');
+        const fileInputRight  = document.getElementById('file-right');
+        const calcBtn         = document.getElementById('start-analysis-btn');
+        const resetBtn        = document.getElementById('reset-app-btn');
+        const modal           = document.getElementById('result-modal');
+        const accWarn         = document.getElementById('acc-warn');
+        const scoreDisplay    = document.getElementById('score-display');
+        const modeStat        = document.getElementById('mode-stat');
+        const redDelta        = document.getElementById('red-delta');
+        const expStat         = document.getElementById('exp-stat');
+        const faceDetectStat  = document.getElementById('face-detect-stat');
+        const commentDisplay  = document.getElementById('comment-display');
+        const loadingOverlay  = document.getElementById('loading-overlay');
+        const loadingText     = document.getElementById('loading-text');
+        const lblLeft         = document.getElementById('label-left');
+        const lblRight        = document.getElementById('label-right');
+        const bdgLeft         = document.getElementById('badge-left');
+        const bdgRight        = document.getElementById('badge-right');
+        const prevBoxLeft     = document.getElementById('prev-left');
+        const prevBoxRight    = document.getElementById('prev-right');
+        const cardLeft        = document.getElementById('card-left');
+        const cardRight       = document.getElementById('card-right');
+        const detectBtnLeft   = document.getElementById('detect-btn-left');
+        const detectBtnRight  = document.getElementById('detect-btn-right');
+        const detectProgLeft  = document.getElementById('detect-progress-left');
+        const detectProgRight = document.getElementById('detect-progress-right');
+        const rankBadgeDisp   = document.getElementById('rank-badge-display');
+        const scoreGaugeWrap  = document.getElementById('score-gauge-wrap');
+        const scoreGaugeFill  = document.getElementById('score-gauge-fill');
+        const scoreBreakdown  = document.getElementById('score-breakdown');
+        const breakdownRows   = document.getElementById('breakdown-rows');
+
+        // =============================================
+        // 顔自動検知（肌色ピクセル重心＋分布ベース）
+        // =============================================
+        /**
+         * Canvas上に描画された画像から肌色領域を検出し、
+         * 顔の推定バウンディングボックスを返す。
+         * @param {HTMLCanvasElement} canvas - 描画済みcanvas
+         * @param {number} cw - canvas幅
+         * @param {number} ch - canvas高さ
+         * @returns {{ x, y, w, h }|null}
+         */
+        function detectFaceRegion(canvas, cw, ch) {
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.getImageData(0, 0, cw, ch);
+            const data = imgData.data;
+
+            // 肌色判定（YCbCr近似 + RGB範囲フィルタ）
+            function isSkinPixel(r, g, b) {
+                if (r < 60 || g < 40 || b < 20) return false;
+                if (Math.max(r, g, b) - Math.min(r, g, b) < 15) return false;
+                if (r <= g || r <= b) return false;
+                const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+                const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+                return (cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173);
+            }
+
+            let sumX = 0, sumY = 0, count = 0;
+            let minX = cw, maxX = 0, minY = ch, maxY = 0;
+
+            // ステップ2でサンプリング（速度優先）
+            for (let py = 0; py < ch; py += 2) {
+                for (let px = 0; px < cw; px += 2) {
+                    const idx = (py * cw + px) * 4;
+                    const r = data[idx], g = data[idx+1], b = data[idx+2];
+                    if (isSkinPixel(r, g, b)) {
+                        sumX += px; sumY += py; count++;
+                        if (px < minX) minX = px;
+                        if (px > maxX) maxX = px;
+                        if (py < minY) minY = py;
+                        if (py > maxY) maxY = py;
+                    }
+                }
+            }
+
+            // 肌色ピクセルが少なすぎる場合は検知失敗
+            const totalPixels = (cw * ch) / 4;
+            if (count < totalPixels * 0.03) return null;
+
+            const cx = sumX / count;
+            const cy = sumY / count;
+
+            // 重心から外れたノイズを除外して再計算
+            let sumX2 = 0, sumY2 = 0, count2 = 0;
+            let minX2 = cw, maxX2 = 0, minY2 = ch, maxY2 = 0;
+            const spreadX = maxX - minX;
+            const spreadY = maxY - minY;
+            const threshX = spreadX * 0.35;
+            const threshY = spreadY * 0.35;
+
+            for (let py = 0; py < ch; py += 2) {
+                for (let px = 0; px < cw; px += 2) {
+                    const idx = (py * cw + px) * 4;
+                    const r = data[idx], g = data[idx+1], b = data[idx+2];
+                    if (isSkinPixel(r, g, b)) {
+                        if (Math.abs(px - cx) < threshX + 60 && Math.abs(py - cy) < threshY + 80) {
+                            sumX2 += px; sumY2 += py; count2++;
+                            if (px < minX2) minX2 = px;
+                            if (px > maxX2) maxX2 = px;
+                            if (py < minY2) minY2 = py;
+                            if (py > maxY2) maxY2 = py;
+                        }
+                    }
+                }
+            }
+            if (count2 < 10) return null;
+
+            // バウンディングボックスに余白を加えて顔枠を生成
+            const padX = Math.max(10, (maxX2 - minX2) * 0.18);
+            const padY = Math.max(10, (maxY2 - minY2) * 0.18);
+            let fx = Math.max(0, Math.floor(minX2 - padX));
+            let fy = Math.max(0, Math.floor(minY2 - padY));
+            let fw = Math.min(cw - fx, Math.floor((maxX2 - minX2) + padX * 2));
+            let fh = Math.min(ch - fy, Math.floor((maxY2 - minY2) + padY * 2));
+
+            // 最小サイズ保証
+            if (fw < 40) fw = 40;
+            if (fh < 50) fh = 50;
+
+            return { x: fx, y: fy, w: fw, h: fh };
+        }
+
+        /**
+         * 指定プレビューの画像に対して顔検知を実行し、枠を更新する
+         */
+        function runFaceDetect(previewId, progressEl, btnEl) {
+            const img = (previewId === 'prev-left') ? imgLeft : imgRight;
+            if (!img) return;
+
+            btnEl.disabled = true;
+            progressEl.textContent = "🔍 顔を検知中...";
+
+            // 非同期で処理（UIブロック防止）
+            setTimeout(() => {
+                try {
+                    // 一時canvasに画像を描画
+                    const tmpCanvas = document.createElement('canvas');
+                    tmpCanvas.width  = cw_global;
+                    tmpCanvas.height = ch_global;
+                    const tmpCtx = tmpCanvas.getContext('2d');
+
+                    const imgAspect    = img.naturalWidth / img.naturalHeight;
+                    const canvasAspect = cw_global / ch_global;
+                    let sx, sy, sWidth, sHeight;
+                    if (imgAspect > canvasAspect) {
+                        sHeight = img.naturalHeight;
+                        sWidth  = img.naturalHeight * canvasAspect;
+                        sx = (img.naturalWidth - sWidth) / 2;
+                        sy = 0;
+                    } else {
+                        sWidth  = img.naturalWidth;
+                        sHeight = img.naturalWidth / canvasAspect;
+                        sx = 0;
+                        sy = (img.naturalHeight - sHeight) / 2;
+                    }
+                    tmpCtx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, cw_global, ch_global);
+
+                    if (currentMode === 1) {
+                        const result = detectFaceRegion(tmpCanvas, cw_global, ch_global);
+                        if (result) {
+                            if (previewId === 'prev-left') {
+                                face1TargetSingle = result;
+                            } else {
+                                face2TargetSingle = result;
+                            }
+                            progressEl.textContent = `✅ 検知完了 (${result.w}×${result.h}px)`;
+                        } else {
+                            progressEl.textContent = "⚠️ 自動検知できませんでした。手動で枠を調整してください。";
+                        }
+                        renderSourceWithOverlay(img, previewId);
+                    } else {
+                        // VSモード：2つの顔を検知（左右に分割して個別検知）
+                        const leftHalf  = document.createElement('canvas');
+                        const rightHalf = document.createElement('canvas');
+                        leftHalf.width  = Math.floor(cw_global / 2);
+                        leftHalf.height = ch_global;
+                        rightHalf.width = Math.floor(cw_global / 2);
+                        rightHalf.height = ch_global;
+
+                        const lCtx = leftHalf.getContext('2d');
+                        const rCtx = rightHalf.getContext('2d');
+                        lCtx.drawImage(tmpCanvas, 0, 0, Math.floor(cw_global/2), ch_global, 0, 0, Math.floor(cw_global/2), ch_global);
+                        rCtx.drawImage(tmpCanvas, Math.floor(cw_global/2), 0, Math.floor(cw_global/2), ch_global, 0, 0, Math.floor(cw_global/2), ch_global);
+
+                        const halfW = Math.floor(cw_global / 2);
+                        const resL  = detectFaceRegion(leftHalf,  halfW, ch_global);
+                        const resR  = detectFaceRegion(rightHalf, halfW, ch_global);
+
+                        let detected = 0;
+                        if (resL) {
+                            face1TargetVS = resL;
+                            detected++;
+                        }
+                        if (resR) {
+                            face2TargetVS = {
+                                x: resR.x + Math.floor(cw_global / 2),
+                                y: resR.y,
+                                w: resR.w,
+                                h: resR.h
+                            };
+                            detected++;
+                        }
+                        if (detected === 2) {
+                            progressEl.textContent = "✅ 2人の顔を検知しました";
+                        } else if (detected === 1) {
+                            progressEl.textContent = "⚠️ 1人のみ検知。もう1人は手動で枠を調整してください。";
+                        } else {
+                            progressEl.textContent = "⚠️ 自動検知できませんでした。手動で枠を調整してください。";
+                        }
+                        renderSourceWithOverlay(imgLeft, 'prev-left');
+                    }
+                } catch(e) {
+                    progressEl.textContent = "⚠️ 検知エラー。手動で枠を調整してください。";
+                    console.error("Face detect error:", e);
+                }
+                btnEl.disabled = false;
+            }, 80);
+        }
+
+        // 顔検知ボタンのイベント
+        if (detectBtnLeft)  detectBtnLeft.addEventListener('click',  () => runFaceDetect('prev-left',  detectProgLeft,  detectBtnLeft));
+        if (detectBtnRight) detectBtnRight.addEventListener('click', () => runFaceDetect('prev-right', detectProgRight, detectBtnRight));
+
+        // =============================================
+        // モード切り替え
+        // =============================================
+        function switchMode(mode) {
+            currentMode = mode;
+            modal.style.display = 'none';
+            accWarn.style.display = 'none';
+            scoreDisplay.className = "";
+
+            if (mode === 1) {
+                btn1.classList.add('active');
+                btn2.classList.remove('active');
+                cardLeft.classList.remove('full-width');
+                cardRight.style.display = 'block';
+                lblLeft.innerText  = "【飲む前】の顔";
+                lblRight.innerText = "【飲んだ後】の顔";
+                bdgLeft.innerText  = "任意"; bdgLeft.className  = "badge-optional";
+                bdgRight.innerText = "必須"; bdgRight.className = "badge-required";
+                prevBoxLeft.innerHTML  = "<span>未選択<br>(「飲む前」の写真推奨)</span>";
+                prevBoxRight.innerHTML = "<span>未選択<br>(「飲んだ後」の写真用)</span>";
+                detectBtnLeft.disabled  = (imgLeft  === null);
+                detectBtnRight.disabled = (imgRight === null);
+            } else {
+                btn1.classList.remove('active');
+                btn2.classList.add('active');
+                cardLeft.classList.add('full-width');
+                cardRight.style.display = 'none';
+                lblLeft.innerText  = "2人が写った写真";
+                bdgLeft.innerText  = "必須"; bdgLeft.className = "badge-required";
+                prevBoxLeft.innerHTML = "<span>未選択<br>(2人が写っている写真)</span>";
+                detectBtnLeft.disabled = (imgLeft === null);
+            }
+        }
+
+        if (btn1) btn1.addEventListener('click', () => { switchMode(1); });
+        if (btn2) btn2.addEventListener('click', () => { switchMode(2); });
+        switchMode(1);
+
+        // =============================================
+        // 写真読み込み
+        // =============================================
+        function handleFileSelect(inputElement, previewId, callback) {
+            inputElement.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.src = event.target.result;
+                    img.onload = () => {
+                        callback(img);
+                        renderSourceWithOverlay(img, previewId);
+                        // 検知ボタンを有効化
+                        if (previewId === 'prev-left') {
+                            detectBtnLeft.disabled = false;
+                            detectProgLeft.textContent = "💡 「顔を自動検知」で枠を自動調整できます";
+                        } else {
+                            detectBtnRight.disabled = false;
+                            detectProgRight.textContent = "💡 「顔を自動検知」で枠を自動調整できます";
+                        }
+                    };
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        if (fileInputLeft)  handleFileSelect(fileInputLeft,  'prev-left',  (img) => { imgLeft  = img; });
+        if (fileInputRight) handleFileSelect(fileInputRight, 'prev-right', (img) => { imgRight = img; });
+
+        // =============================================
+        // プレビュー描画（枠オーバーレイ付き）
+        // =============================================
+        function renderSourceWithOverlay(img, previewId, metrics) {
+            const container = document.getElementById(previewId);
+            if (!container || !img) return;
+            container.innerHTML = '';
+
+            const canvas = document.createElement('canvas');
+            canvas.width  = cw_global;
+            canvas.height = ch_global;
+            const ctx = canvas.getContext('2d');
+
+            // アスペクト比を保ってトリミング
+            const imgAspect    = img.naturalWidth / img.naturalHeight;
+            const canvasAspect = cw_global / ch_global;
+            let sx, sy, sWidth, sHeight;
+            if (imgAspect > canvasAspect) {
+                sHeight = img.naturalHeight;
+                sWidth  = img.naturalHeight * canvasAspect;
+                sx = (img.naturalWidth - sWidth) / 2;
+                sy = 0;
+            } else {
+                sWidth  = img.naturalWidth;
+                sHeight = img.naturalWidth / canvasAspect;
+                sx = 0;
+                sy = (img.naturalHeight - sHeight) / 2;
+            }
+            ctx.drawImage(img, sx, sy, sWidth, sHeight, 0, 0, cw_global, ch_global);
+
+            // ガイドバー
+            ctx.fillStyle = 'rgba(5,5,5,0.72)';
+            ctx.fillRect(0, 0, cw_global, 26);
+            ctx.fillStyle = '#00ff66';
+            ctx.font = 'bold 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText("💡 顔の位置をタップして枠を移動", cw_global / 2, 17);
+            ctx.textAlign = 'left';
+
+            const analyzed = !!metrics;
+            const frameColor = analyzed ? '#ff3b30' : '#00ff66';
+            const fillAlpha  = analyzed ? 0.15 : 0.10;
+
+            if (currentMode === 1) {
+                const target = (previewId === 'prev-left') ? face1TargetSingle : face2TargetSingle;
+                drawFaceFrame(ctx, target, frameColor, fillAlpha, analyzed);
+            } else {
+                drawFaceFrame(ctx, face1TargetVS, frameColor, fillAlpha, analyzed);
+                drawFaceFrame(ctx, face2TargetVS, frameColor, fillAlpha, analyzed);
+                ctx.fillStyle = frameColor;
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText("①人目", face1TargetVS.x + 2, face1TargetVS.y - 6);
+                ctx.fillText("②人目", face2TargetVS.x + 2, face2TargetVS.y - 6);
+            }
+
+            // ステータステキスト
+            ctx.fillStyle = frameColor;
+            ctx.font = 'bold 10px monospace';
+            if (analyzed) {
+                if (currentMode === 1) {
+                    ctx.fillText(`C_RED: ${metrics.rDensity.toFixed(3)}`, 8, 390);
+                    ctx.fillText(`E_VAR: ${metrics.lumaVariance.toFixed(1)}`, cw_global - 100, 390);
+                } else {
+                    ctx.fillText(`①RED: ${metrics.rDensityLeftVS.toFixed(3)}`, 8, 390);
+                    ctx.fillText(`②RED: ${metrics.rDensityRightVS.toFixed(3)}`, cw_global - 115, 390);
+                }
+            } else {
+                ctx.fillText("STATUS: READY  (TAP TO MOVE)", 8, 390);
+            }
+
+            container.appendChild(canvas);
+        }
+
+        /** 顔枠（角丸風コーナー付き）を描画するヘルパー */
+        function drawFaceFrame(ctx, t, color, fillAlpha, analyzed) {
+            const cornerLen = Math.min(t.w, t.h) * 0.18;
+
+            // 半透明塗り
+            ctx.fillStyle = color.replace(')', `, ${fillAlpha})`).replace('rgb', 'rgba');
+            // fillStyleをrgbaに変換できないケースに備えてシンプルに設定
+            ctx.globalAlpha = fillAlpha;
+            ctx.fillStyle = color;
+            ctx.fillRect(t.x, t.y, t.w, t.h);
+            ctx.globalAlpha = 1.0;
+
+            // 外枠（破線）
+            ctx.strokeStyle = color;
+            ctx.lineWidth   = analyzed ? 2.5 : 1.8;
+            ctx.setLineDash(analyzed ? [] : [6, 3]);
+            ctx.strokeRect(t.x, t.y, t.w, t.h);
+            ctx.setLineDash([]);
+
+            // コーナーマーカー（実線）
+            ctx.strokeStyle = color;
+            ctx.lineWidth   = analyzed ? 3.5 : 2.5;
+            const corners = [
+                [t.x, t.y, 1, 1],
+                [t.x + t.w, t.y, -1, 1],
+                [t.x, t.y + t.h, 1, -1],
+                [t.x + t.w, t.y + t.h, -1, -1]
+            ];
+            corners.forEach(([cx, cy, dx, dy]) => {
+                ctx.beginPath();
+                ctx.moveTo(cx + dx * cornerLen, cy);
+                ctx.lineTo(cx, cy);
+                ctx.lineTo(cx, cy + dy * cornerLen);
+                ctx.stroke();
+            });
+        }
+
+        // =============================================
+        // タップで枠を移動
+        // =============================================
+        function addTapEvent(previewId) {
+            const prevBox = document.getElementById(previewId);
+            if (!prevBox) return;
+
+            function handleTap(e) {
+                if (previewId === 'prev-left'  && !imgLeft)  return;
+                if (previewId === 'prev-right' && !imgRight) return;
+
+                const rect = prevBox.getBoundingClientRect();
+                let clientX, clientY;
+                if (e.touches && e.touches.length > 0) {
+                    clientX = e.touches[0].clientX;
+                    clientY = e.touches[0].clientY;
+                } else {
+                    clientX = e.clientX;
+                    clientY = e.clientY;
+                }
+
+                const x = (clientX - rect.left) * (cw_global / rect.width);
+                const y = (clientY - rect.top)  * (ch_global / rect.height);
+
+                if (currentMode === 1) {
+                    const target = (previewId === 'prev-left') ? face1TargetSingle : face2TargetSingle;
+                    target.x = Math.max(0, Math.min(cw_global - target.w, x - target.w / 2));
+                    target.y = Math.max(0, Math.min(ch_global - target.h, y - target.h / 2));
+                    renderSourceWithOverlay((previewId === 'prev-left') ? imgLeft : imgRight, previewId);
+                } else {
+                    if (previewId === 'prev-left') {
+                        const d1 = Math.hypot(x - (face1TargetVS.x + face1TargetVS.w/2), y - (face1TargetVS.y + face1TargetVS.h/2));
+                        const d2 = Math.hypot(x - (face2TargetVS.x + face2TargetVS.w/2), y - (face2TargetVS.y + face2TargetVS.h/2));
+                        const target = (d1 < d2) ? face1TargetVS : face2TargetVS;
+                        target.x = Math.max(0, Math.min(cw_global - target.w, x - target.w / 2));
+                        target.y = Math.max(0, Math.min(ch_global - target.h, y - target.h / 2));
+                        renderSourceWithOverlay(imgLeft, 'prev-left');
+                    }
+                }
+            }
+
+            prevBox.addEventListener('click', handleTap);
+            prevBox.addEventListener('touchstart', function(e) {
+                handleTap(e);
+                e.preventDefault();
+            }, { passive: false });
+        }
+
+        addTapEvent('prev-left');
+        addTapEvent('prev-right');
+
+        // =============================================
+        // 1人モード 精密解析
+        // =============================================
+        function analyzeFaceMetrics(img, previewId) {
+            const canvas = document.getElementById('hidden-canvas');
+            const ctx    = canvas.getContext('2d');
+            const target = (previewId === 'prev-left') ? face1TargetSingle : face2TargetSingle;
+
+            const imgAspect    = img.naturalWidth / img.naturalHeight;
+            const canvasAspect = cw_global / ch_global;
+            const scale = (imgAspect > canvasAspect)
+                ? (img.naturalHeight / ch_global)
+                : (img.naturalWidth  / cw_global);
+
+            const actualX = Math.max(0, Math.min(img.naturalWidth  - 1, Math.floor(target.x * scale)));
+            const actualY = Math.max(0, Math.min(img.naturalHeight - 1, Math.floor(target.y * scale)));
+            const actualW = Math.max(1, Math.min(img.naturalWidth  - actualX, Math.floor(target.w * scale)));
+            const actualH = Math.max(1, Math.min(img.naturalHeight - actualY, Math.floor(target.h * scale)));
+
+            canvas.width  = actualW;
+            canvas.height = actualH;
+            ctx.drawImage(img, actualX, actualY, actualW, actualH, 0, 0, actualW, actualH);
+
+            const imgData = ctx.getImageData(0, 0, actualW, actualH);
+            const data    = imgData.data;
+
+            let totalR = 0, totalG = 0, totalB = 0, totalLuma = 0;
+            let lumaValues = [];
+            let sampleCount = 0;
+            // 彩度・赤み分布
+            let highRedCount = 0;
+
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i], g = data[i+1], b = data[i+2];
+                const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                if ((r + g + b) / 3 > 30) {
+                    totalR += r; totalG += g; totalB += b;
+                    totalLuma += luma;
+                    lumaValues.push(luma);
+                    sampleCount++;
+                    // 赤みが強いピクセルをカウント
+                    if (r > g * 1.15 && r > b * 1.2) highRedCount++;
+                }
+            }
+            if (sampleCount === 0) sampleCount = 1;
+
+            const avgR    = totalR / sampleCount;
+            const avgG    = totalG / sampleCount;
+            const avgB    = totalB / sampleCount;
+            const avgLuma = totalLuma / sampleCount;
+
+            let varianceSum = 0;
+            for (const l of lumaValues) varianceSum += Math.pow(l - avgLuma, 2);
+            const lumaVariance = varianceSum / sampleCount;
+
+            // 赤み密度（改良版：G/Bの平均との比）
+            const rDensity = avgR / ((avgG + avgB) / 2 + 1);
+            // 赤みピクセル比率
+            const redPixelRatio = highRedCount / sampleCount;
+            // 輝度の変動係数（表情の乱れ指標）
+            const lumaCV = avgLuma > 0 ? Math.sqrt(lumaVariance) / avgLuma : 0;
+
+            const metrics = { rDensity, lumaVariance, avgLuma, redPixelRatio, lumaCV };
+            renderSourceWithOverlay(img, previewId, metrics);
+            return metrics;
+        }
+
+        // =============================================
+        // VSモード 解析
+        // =============================================
+        function analyzeSkinMetricsVS_Enhanced(img) {
+            const canvas = document.getElementById('hidden-canvas');
+            const ctx    = canvas.getContext('2d');
+            const natW   = img.naturalWidth;
+            const natH   = img.naturalHeight;
+            canvas.width  = natW;
+            canvas.height = natH;
+            ctx.drawImage(img, 0, 0);
+
+            const scaleX = natW / cw_global;
+            const scaleY = natH / ch_global;
+
+            function getDensityAndRatio(tx, ty, tw, th) {
+                const ax = Math.max(0, Math.min(natW - 1, Math.floor(tx * scaleX)));
+                const ay = Math.max(0, Math.min(natH - 1, Math.floor(ty * scaleY)));
+                const aw = Math.max(1, Math.min(natW - ax, Math.floor(tw * scaleX)));
+                const ah = Math.max(1, Math.min(natH - ay, Math.floor(th * scaleY)));
+
+                const imgData = ctx.getImageData(ax, ay, aw, ah);
+                const data    = imgData.data;
+                let totalR = 0, totalG = 0, totalB = 0;
+                let highRedCount = 0, sampleCount = 0;
+
+                for (let i = 0; i < data.length; i += 4) {
+                    const r = data[i], g = data[i+1], b = data[i+2];
+                    if ((r + g + b) / 3 > 30) {
+                        totalR += r; totalG += g; totalB += b;
+                        sampleCount++;
+                        if (r > g * 1.15 && r > b * 1.2) highRedCount++;
+                    }
+                }
+                if (sampleCount === 0) sampleCount = 1;
+                const density = (totalR / sampleCount) / (((totalG / sampleCount) + (totalB / sampleCount)) / 2 + 1);
+                const ratio   = highRedCount / sampleCount;
+                return { density, ratio };
+            }
+
+            const left  = getDensityAndRatio(face1TargetVS.x, face1TargetVS.y, face1TargetVS.w, face1TargetVS.h);
+            const right = getDensityAndRatio(face2TargetVS.x, face2TargetVS.y, face2TargetVS.w, face2TargetVS.h);
+
+            const metrics = {
+                rDensityLeftVS:    left.density,
+                rDensityRightVS:   right.density,
+                redRatioLeftVS:    left.ratio,
+                redRatioRightVS:   right.ratio
+            };
+            renderSourceWithOverlay(img, 'prev-left', metrics);
+            return metrics;
+        }
+
+        // =============================================
+        // スコア計算（改良版）
+        // =============================================
+        /**
+         * 相対評価モード（飲む前・後の比較）
+         * 複数指標を重み付けして総合スコアを算出
+         */
+        function calcScoreRelative(before, after) {
+            // 赤み密度の変化
+            const deltaR = after.rDensity - before.rDensity;
+            // 赤みピクセル比率の変化
+            const deltaRedRatio = after.redPixelRatio - before.redPixelRatio;
+            // 輝度分散比（表情の乱れ）
+            const varRatio      = (before.lumaVariance > 0)
+                ? after.lumaVariance / before.lumaVariance
+                : 1;
+            const expDistortion = Math.abs(1 - varRatio);
+            // 輝度変動係数の変化（顔の崩れ）
+            const deltaCv = after.lumaCV - before.lumaCV;
+
+            // 重み付きスコア
+            let score = 0;
+            score += deltaR        * 180;   // 赤み密度変化（主指標）
+            score += deltaRedRatio * 120;   // 赤みピクセル比率変化
+            score += expDistortion * 80;    // 表情の乱れ
+            score += deltaCv       * 60;    // 輝度変動係数変化
+
+            // 赤みが増加していない場合は表情指標を優先
+            if (deltaR < 0.04) {
+                score = expDistortion * 160 + deltaRedRatio * 80 + deltaCv * 60;
+            }
+
+            score = Math.round(score);
+            if (score < 3)   score = Math.floor(Math.random() * 4);
+            if (score > 100) score = 100;
+
+            return {
+                score,
+                deltaR:        deltaR.toFixed(3),
+                expDistortion: (expDistortion * 100).toFixed(1),
+                deltaRedRatio: (deltaRedRatio * 100).toFixed(1),
+                deltaCv:       deltaCv.toFixed(3)
+            };
+        }
+
+        /**
+         * 絶対評価モード（飲んだ後のみ）
+         * 肌の赤み・輝度変動から推定
+         */
+        function calcScoreAbsolute(after) {
+            // 基準値（一般的な素面の肌色）からの乖離
+            const BASE_DENSITY   = 1.12;
+            const BASE_RED_RATIO = 0.18;
+
+            let score = 0;
+            score += (after.rDensity    - BASE_DENSITY)   * 220;
+            score += (after.redPixelRatio - BASE_RED_RATIO) * 150;
+            score += after.lumaCV * 40;
+
+            score = Math.round(score);
+            if (score < 0)   score = Math.floor(Math.random() * 8);
+            if (score > 100) score = 100;
+
+            return {
+                score,
+                rDensity:     after.rDensity.toFixed(3),
+                redPixelRatio:(after.redPixelRatio * 100).toFixed(1),
+                lumaCV:       after.lumaCV.toFixed(3)
+            };
+        }
+
+        // =============================================
+        // ランク・コメント判定（5段階）
+        // =============================================
+        function getRankInfo(score) {
+            if (score >= 80) return {
+                rank: 'S', label: 'RANK S : アルコールエクスプレス',
+                comment: '【判定: アルコールエクスプレス🚂】<br>完全に別人です！AIが限界突破を認定。顔面が真っ赤に燃え上がっています。ウコンを流し込み、今すぐお会計の準備をしましょう。明日の自分への手紙を書いておくことをお勧めします。'
+            };
+            if (score >= 60) return {
+                rank: 'A', label: 'RANK A : 酩酊アラート',
+                comment: '【判定: 酩酊アラート🚨】<br>しっかり毛細血管が拡張して仕上がっています！滑舌が怪しくなっていませんか？チェイサー（お水）を挟みましょう。スマホの誤送信に要注意です。'
+            };
+            if (score >= 40) return {
+                rank: 'B', label: 'RANK B : ほろよい上級',
+                comment: '【判定: ほろよい上級🍺】<br>赤みが増し、表情も緩んできました。会話が弾む絶好調の状態！でもそろそろペースを落とすのが賢明です。'
+            };
+            if (score >= 20) return {
+                rank: 'C', label: 'RANK C : ほろよい',
+                comment: '【判定: ほろよい😊】<br>ほんのり赤みが出てきました。一番楽しい時間帯です！スマートに楽しんでいますね。このペースを維持しましょう。'
+            };
+            return {
+                rank: 'D', label: 'RANK D : シラフ鉄壁',
+                comment: '【判定: シラフ鉄壁💪】<br>事前の顔とほぼ変化がありません。驚異の代謝能力！アルコール、どこに行ったんですか？もしかして飲んでいませんか？'
+            };
+        }
+
+        function getRankInfoAbsolute(score) {
+            if (score >= 75) return {
+                rank: 'S', label: 'RANK S : 泥酔警報(推定)',
+                comment: '【判定: 泥酔警報(推定)🚨】<br>真っ赤です！ウコンを流し込み、お会計の準備をしましょう。※飲む前の写真がないため推定値です。'
+            };
+            if (score >= 55) return {
+                rank: 'A', label: 'RANK A : 酩酊(推定)',
+                comment: '【判定: 酩酊(推定)🍷】<br>かなり赤みが強い状態です。そろそろ水を飲みましょう。※飲む前の写真がないため推定値です。'
+            };
+            if (score >= 35) return {
+                rank: 'B', label: 'RANK B : ほろよい(推定)',
+                comment: '【判定: ほろよい(推定)🍺】<br>血行が良い状態です。トークが弾むゴールデンタイム！※飲む前の写真がないため推定値です。'
+            };
+            if (score >= 15) return {
+                rank: 'C', label: 'RANK C : 軽くほろよい(推定)',
+                comment: '【判定: 軽くほろよい(推定)😊】<br>わずかに赤みがあります。まだまだ楽しめます！※飲む前の写真がないため推定値です。'
+            };
+            return {
+                rank: 'D', label: 'RANK D : シラフ(推定)',
+                comment: '【判定: シラフ鉄壁(推定)💪】<br>赤みはほぼゼロ！代謝能力が高いか、まだエンジンがかかっていません。※飲む前の写真がないため推定値です。'
+            };
+        }
+
+        /** ランクバッジを表示 */
+        function showRankBadge(rankInfo) {
+            rankBadgeDisp.innerHTML =
+                `<span class="rank-badge rank-${rankInfo.rank}">${rankInfo.label}</span>
+                                `<span class="rank-badge rank-${rankInfo.rank}">${rankInfo.label}</span>`;
+        }
+
+        // =============================================
+        // スコア内訳を表示
+        // =============================================
+        function showBreakdown(rows) {
+            breakdownRows.innerHTML = '';
+            rows.forEach(row => {
+                const div = document.createElement('div');
+                div.className = 'breakdown-row';
+                div.innerHTML = `<span>${row.label}</span><span class="breakdown-val">${row.value}</span>`;
+                breakdownRows.appendChild(div);
+            });
+            scoreBreakdown.style.display = 'block';
+        }
+
+        // =============================================
+        // ゲージバーを表示
+        // =============================================
+        function showGauge(score) {
+            scoreGaugeWrap.style.display = 'block';
+            setTimeout(() => {
+                scoreGaugeFill.style.width = score + '%';
+            }, 100);
+        }
+
+        // =============================================
+        // 結果表示
+        // =============================================
+        function showResult(score, rankInfo, statsHtml, breakdownData, isAbsolute) {
+            modal.style.display = 'block';
+            scoreDisplay.textContent = score + '%';
+            commentDisplay.innerHTML = rankInfo.comment;
+            showRankBadge(rankInfo);
+            showGauge(score);
+
+            modeStat.textContent      = statsHtml.mode;
+            redDelta.textContent      = statsHtml.redDelta;
+            expStat.textContent       = statsHtml.expStat;
+            faceDetectStat.textContent = statsHtml.faceDetect;
+
+            if (breakdownData) showBreakdown(breakdownData);
+
+            if (isAbsolute) {
+                accWarn.style.display = 'block';
+            } else {
+                accWarn.style.display = 'none';
+            }
+
+            modal.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // =============================================
+        // 解析実行メイン
+        // =============================================
+        if (calcBtn) calcBtn.addEventListener('click', () => {
+            if (currentMode === 1) {
+                // 1人モード
+                if (!imgRight) {
+                    alert('「飲んだ後」の写真を選択してください。');
+                    return;
+                }
+                loadingOverlay.style.display = 'flex';
+                loadingText.textContent = 'FACE SKIN SCANNING...';
+
+                setTimeout(() => {
+                    try {
+                        const afterMetrics = analyzeFaceMetrics(imgRight, 'prev-right');
+
+                        if (imgLeft) {
+                            // 相対評価モード
+                            const beforeMetrics = analyzeFaceMetrics(imgLeft, 'prev-left');
+                            const result = calcScoreRelative(beforeMetrics, afterMetrics);
+                            const rankInfo = getRankInfo(result.score);
+
+                            const statsHtml = {
+                                mode:       'RELATIVE',
+                                redDelta:   result.deltaR,
+                                expStat:    result.expDistortion + '%',
+                                faceDetect: 'OK×2'
+                            };
+                            const breakdownData = [
+                                { label: '赤み密度変化',       value: result.deltaR },
+                                { label: '赤みピクセル比率変化', value: result.deltaRedRatio + '%' },
+                                { label: '表情乱れ指数',        value: result.expDistortion + '%' },
+                                { label: '輝度変動係数変化',    value: result.deltaCv }
+                            ];
+                            showResult(result.score, rankInfo, statsHtml, breakdownData, false);
+
+                        } else {
+                            // 絶対評価モード
+                            const result = calcScoreAbsolute(afterMetrics);
+                            const rankInfo = getRankInfoAbsolute(result.score);
+
+                            const statsHtml = {
+                                mode:       'ABSOLUTE',
+                                redDelta:   result.rDensity,
+                                expStat:    result.lumaCV,
+                                faceDetect: 'OK×1'
+                            };
+                            const breakdownData = [
+                                { label: '赤み密度',         value: result.rDensity },
+                                { label: '赤みピクセル比率', value: result.redPixelRatio + '%' },
+                                { label: '輝度変動係数',     value: result.lumaCV }
+                            ];
+                            showResult(result.score, rankInfo, statsHtml, breakdownData, true);
+                        }
+
+                    } catch(e) {
+                        alert('解析中にエラーが発生しました。\n' + e.message);
+                        console.error(e);
+                    }
+                    loadingOverlay.style.display = 'none';
+                }, 500);
+
+            } else {
+                // VSモード
+                if (!imgLeft) {
+                    alert('2人が写った写真を選択してください。');
+                    return;
+                }
+                loadingOverlay.style.display = 'flex';
+                loadingText.textContent = 'VS MODE SCANNING...';
+
+                setTimeout(() => {
+                    try {
+                        const metrics = analyzeSkinMetricsVS_Enhanced(imgLeft);
+
+                        const scoreLeft  = calcScoreAbsolute({
+                            rDensity:      metrics.rDensityLeftVS,
+                            redPixelRatio: metrics.redRatioLeftVS,
+                            lumaCV:        0
+                        });
+                        const scoreRight = calcScoreAbsolute({
+                            rDensity:      metrics.rDensityRightVS,
+                            redPixelRatio: metrics.redRatioRightVS,
+                            lumaCV:        0
+                        });
+
+                        const rankLeft  = getRankInfoAbsolute(scoreLeft.score);
+                        const rankRight = getRankInfoAbsolute(scoreRight.score);
+
+                        modal.style.display = 'block';
+                        scoreDisplay.className = 'result-vs-score';
+                        scoreDisplay.innerHTML =
+                            `①: ${scoreLeft.score}%<br>②: ${scoreRight.score}%`;
+
+                        modeStat.textContent = 'VS MODE';
+                        redDelta.textContent =
+                            `①${metrics.rDensityLeftVS.toFixed(3)} / ②${metrics.rDensityRightVS.toFixed(3)}`;
+                        expStat.textContent       = 'N/A';
+                        faceDetectStat.textContent = 'OK×2';
+
+                        rankBadgeDisp.innerHTML =
+                            `<span class="rank-badge rank-${rankLeft.rank}">①: ${rankLeft.label}</span>
+                             <br>
+                             <span class="rank-badge rank-${rankRight.rank}" style="margin-top:6px;">②: ${rankRight.label}</span>`;
+
+                        const winner = scoreLeft.score >= scoreRight.score ? '①人目' : '②人目';
+                        commentDisplay.innerHTML =
+                            `🏆 より酔っているのは <strong>${winner}</strong> です！<br><br>` +
+                            `①: ${rankLeft.comment}<br><br>②: ${rankRight.comment}`;
+
+                        showGauge(Math.max(scoreLeft.score, scoreRight.score));
+
+                        const breakdownData = [
+                            { label: '①赤み密度',         value: metrics.rDensityLeftVS.toFixed(3) },
+                            { label: '①赤みピクセル比率', value: (metrics.redRatioLeftVS * 100).toFixed(1) + '%' },
+                            { label: '②赤み密度',         value: metrics.rDensityRightVS.toFixed(3) },
+                            { label: '②赤みピクセル比率', value: (metrics.redRatioRightVS * 100).toFixed(1) + '%' }
+                        ];
+                        showBreakdown(breakdownData);
+                        accWarn.style.display = 'none';
+                        modal.scrollIntoView({ behavior: 'smooth' });
+
+                    } catch(e) {
+                        alert('解析中にエラーが発生しました。\n' + e.message);
+                        console.error(e);
+                    }
+                    loadingOverlay.style.display = 'none';
+                }, 500);
+            }
+        });
+
+        // =============================================
+        // リセット
+        // =============================================
+        if (resetBtn) resetBtn.addEventListener('click', () => {
+            imgLeft  = null;
+            imgRight = null;
+            modal.style.display        = 'none';
+            scoreGaugeWrap.style.display = 'none';
+            scoreBreakdown.style.display = 'none';
+            scoreGaugeFill.style.width   = '0%';
+            accWarn.style.display        = 'none';
+            rankBadgeDisp.innerHTML      = '';
+            breakdownRows.innerHTML      = '';
+            scoreDisplay.className       = '';
+            scoreDisplay.textContent     = '0%';
+            commentDisplay.innerHTML     = '';
+
+            face1TargetSingle = { x: 60,  y: 90,  w: 180, h: 220 };
+            face2TargetSingle = { x: 60,  y: 90,  w: 180, h: 220 };
+            face1TargetVS     = { x: 40,  y: 130, w: 90,  h: 110 };
+            face2TargetVS     = { x: 170, y: 130, w: 90,  h: 110 };
+
+            detectBtnLeft.disabled  = true;
+            detectBtnRight.disabled = true;
+            detectProgLeft.textContent  = '';
+            detectProgRight.textContent = '';
+
+            fileInputLeft.value  = '';
+            fileInputRight.value = '';
+
+            switchMode(currentMode);
+        });
+
+    }; // window.onload end
+    </script>
+</body>
+</html>
